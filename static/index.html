@@ -28,7 +28,7 @@
 <main id="main">
   <section aria-labelledby="listen-h" class="listen">
     <h2 id="listen-h" class="sr-only">Listen to the call</h2>
-    <button id="listen" class="big" aria-pressed="false">🎤 Start listening</button>
+    <button id="listen" class="big"><span aria-hidden="true">🎤 </span>Start listening</button>
     <button id="demo" class="link">No call right now? Try a demo scam call</button>
     <p id="status" class="status" role="status" aria-live="polite">Not listening.</p>
   </section>
@@ -42,13 +42,13 @@
     <p id="advice" class="advice"></p>
 
     <div id="ask-box" class="ask" hidden>
-      <h3>🗣️ Ask them this</h3>
-      <p id="ask-them"></p>
+      <h3><span aria-hidden="true">🗣️ </span>Ask them this</h3>
+      <p id="ask-them" aria-live="polite"></p>
       <p class="muted">A real officer can answer this. A scammer will avoid it or get angry.</p>
     </div>
 
     <div id="next-box" class="next" hidden>
-      <h3>🔮 What they will do next</h3>
+      <h3><span aria-hidden="true">🔮 </span>What they will do next</h3>
       <p id="next-move"></p>
     </div>
 
@@ -97,18 +97,18 @@
 
       <h3>2. Tell your family now</h3>
       <div class="actions">
-        <a id="whatsapp-family" class="btn family" href="#" target="_blank" rel="noopener noreferrer">💬 Alert family on WhatsApp</a>
-        <a id="sms-family" class="btn family" href="#" hidden>✉️ Alert family by SMS</a>
-        <a id="call-contact" class="btn family" href="#" hidden>📞 Call your trusted person</a>
+        <a id="whatsapp-family" class="btn family" href="#" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬 </span>Alert family on WhatsApp</a>
+        <a id="sms-family" class="btn family" href="#" hidden><span aria-hidden="true">✉️ </span>Alert family by SMS</a>
+        <a id="call-contact" class="btn family" href="#" hidden><span aria-hidden="true">📞 </span>Call your trusted person</a>
       </div>
 
       <h3>3. Get help</h3>
       <div class="actions">
-        <a class="btn danger" href="tel:1930">📞 Call 1930, Cyber Crime Helpline</a>
+        <a class="btn danger" href="tel:1930"><span aria-hidden="true">📞 </span>Call 1930, Cyber Crime Helpline</a>
         <a class="btn secondary" href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer">Report at cybercrime.gov.in</a>
       </div>
 
-      <button id="close-alert" class="done">✓ I have hung up</button>
+      <button id="close-alert" class="done"><span aria-hidden="true">✓ </span>I have hung up</button>
     </div>
   </div>
 </div>

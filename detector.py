@@ -6,10 +6,15 @@ keyword detector as an always-on fallback. The risk score is computed from the
 detected stages, so it is the same whichever detector found them.
 """
 
+from __future__ import annotations
+
+import functools
 import json
 import logging
 import os
 import re
+from collections.abc import Iterable
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -90,12 +95,13 @@ DANGER_SCORE = 60
 CAUTION_SCORE = 30
 
 
-def score_stages(stage_ids):
+def score_stages(stage_ids: Iterable[str]) -> int:
     """Risk score 0-100 from the set of detected stage ids."""
     return min(100, sum(STAGES[s][1] for s in set(stage_ids) if s in STAGES))
 
 
-def level_for(score):
+def level_for(score: int) -> str:
+    """Map a risk score to 'safe', 'caution' or 'danger'."""
     if score >= DANGER_SCORE:
         return "danger"
     if score >= CAUTION_SCORE:
@@ -103,23 +109,26 @@ def level_for(score):
     return "safe"
 
 
-def _sentence_around(text, start, end):
+def _sentence_around(text: str, start: int, end: int) -> str:
     """The sentence containing text[start:end], as evidence the user can read."""
     left = max(text.rfind(p, 0, start) for p in ".!?") + 1
     rights = [i for i in (text.find(p, end) for p in ".!?") if i != -1]
     return text[left:min(rights) + 1 if rights else len(text)].strip()
 
 
-def keyword_scan(transcript):
+# One combined regex per stage, compiled once at import rather than on every check.
+_STAGE_REGEXES = {sid: re.compile("|".join(f"(?:{p})" for p in patterns))
+                  for sid, (_, _, patterns) in STAGES.items()}
+
+
+def keyword_scan(transcript: str) -> dict[str, str]:
     """Fallback detector: returns {stage_id: evidence snippet}."""
     found = {}
-    lower = transcript.lower()
-    for stage_id, (_, _, patterns) in STAGES.items():
-        for pattern in patterns:
-            m = re.search(pattern, lower)
-            if m:
-                found[stage_id] = _sentence_around(transcript, m.start(), m.end())
-                break
+    lower = transcript.lower()  # same length as transcript, so match offsets line up
+    for stage_id, regex in _STAGE_REGEXES.items():
+        m = regex.search(lower)
+        if m:
+            found[stage_id] = _sentence_around(transcript, m.start(), m.end())
     return found
 
 
@@ -168,40 +177,59 @@ GEMINI_SCHEMA = {
     "required": ["stages", "summary", "advice"],
 }
 
-_client = None
+_client: Any = None
+GEMINI_TIMEOUT_MS = 10_000
 
 
-def _gemini_client():
+def _gemini_client() -> Any:
+    """The shared Gemini client, created on first use."""
     global _client
     if _client is None:
         from google import genai  # imported lazily so tests and the fallback work without it
-        _client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+        from google.genai import types
+        # A user is mid-call: one attempt per model with a timeout, then our own backup model,
+        # is faster than the SDK's default exponential-backoff retries on an overloaded model.
+        _client = genai.Client(
+            api_key=os.environ["GEMINI_API_KEY"],
+            http_options=types.HttpOptions(
+                timeout=GEMINI_TIMEOUT_MS, retry_options=types.HttpRetryOptions(attempts=1)
+            ),
+        )
     return _client
 
 
-def gemini_models():
+def gemini_models() -> list[str]:
     """Models to try in order; a backup helps when the first is overloaded (HTTP 503)."""
     raw = os.environ.get("GEMINI_MODELS", "gemini-3.5-flash-lite,gemini-3.6-flash")
     return [m.strip() for m in raw.split(",") if m.strip()]
 
 
-def gemini_analyze(transcript):
-    """Ask Gemini which stages appear, trying each model in turn. Returns the parsed JSON dict."""
+# Built once at import: the stage list in the prompt never changes between calls.
+_PROMPT_WITH_STAGES = GEMINI_PROMPT.replace(
+    "{stages}", "\n".join(f"- {sid}: {label}" for sid, (label, _, _) in STAGES.items())
+)
+
+
+@functools.cache
+def _generation_config() -> Any:
+    """The request config, built once on first use (lazy so the SDK isn't needed for the fallback)."""
     from google.genai import types
 
-    stage_list = "\n".join(f"- {sid}: {label}" for sid, (label, _, _) in STAGES.items())
-    config = types.GenerateContentConfig(
+    return types.GenerateContentConfig(
         response_mime_type="application/json",
         response_schema=GEMINI_SCHEMA,
         temperature=0.1,
     )
-    last_error = None
+
+
+def gemini_analyze(transcript: str) -> dict[str, Any]:
+    """Ask Gemini which stages appear, trying each model in turn. Returns the parsed JSON dict."""
+    contents = _PROMPT_WITH_STAGES.replace("{transcript}", transcript)
+    last_error: Exception | None = None
     for model in gemini_models():
         try:
             response = _gemini_client().models.generate_content(
-                model=model,
-                contents=GEMINI_PROMPT.format(stages=stage_list, transcript=transcript),
-                config=config,
+                model=model, contents=contents, config=_generation_config()
             )
             return json.loads(response.text)
         except Exception as e:  # overloaded, quota, bad JSON: try the next model
@@ -210,21 +238,61 @@ def gemini_analyze(transcript):
     raise last_error or RuntimeError("No Gemini models configured")
 
 
-def analyze(transcript, use_gemini=True):
+@functools.lru_cache(maxsize=256)
+def cached_gemini_analyze(transcript: str) -> dict[str, Any]:
+    """Same transcript, same answer: skip the API call (failures are not cached).
+
+    Callers must not mutate the returned dict, since it is shared between calls.
+    """
+    return gemini_analyze(transcript)
+
+
+# Model output is untrusted too (the transcript could try to steer it), so every text field
+# is reduced to bounded, single-line plain text before it reaches the user.
+MAX_LEN = {"evidence": 300, "summary": 400, "advice": 300, "ask_them": 250}
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f<>]")
+
+
+def clean_text(value: Any, max_len: int) -> str | None:
+    """Plain text, no control characters or angle brackets, whitespace collapsed, length capped."""
+    if not isinstance(value, str):
+        return None
+    text = " ".join(_CONTROL_CHARS.sub(" ", value).split())
+    if len(text) > max_len:
+        text = text[: max_len - 1].rstrip() + "…"
+    return text or None
+
+
+def parse_gemini_result(result: Any) -> tuple[dict[str, str], str | None, str | None, str | None]:
+    """Validate Gemini's JSON: known stages only, cleaned text. Returns (evidence, summary, advice, ask_them)."""
+    if not isinstance(result, dict):
+        raise ValueError("Gemini result is not an object")
+    evidence: dict[str, str] = {}
+    stages = result.get("stages")
+    for item in stages if isinstance(stages, list) else []:
+        if isinstance(item, dict) and item.get("stage") in STAGES:
+            evidence[item["stage"]] = clean_text(item.get("evidence"), MAX_LEN["evidence"]) or ""
+    return (
+        evidence,
+        clean_text(result.get("summary"), MAX_LEN["summary"]),
+        clean_text(result.get("advice"), MAX_LEN["advice"]),
+        clean_text(result.get("ask_them"), MAX_LEN["ask_them"]),
+    )
+
+
+def analyze(transcript: str, use_gemini: bool = True) -> dict[str, Any]:
     """Full analysis of a transcript. Never raises for Gemini failures."""
     keyword_hits = keyword_scan(transcript)
-    evidence, summary, advice, ask_them, source = {}, None, None, None, "keywords"
+    evidence: dict[str, str] = {}
+    summary = advice = ask_them = None
+    source = "keywords"
 
     if use_gemini and os.environ.get("GEMINI_API_KEY"):
         try:
-            result = gemini_analyze(transcript)
-            for item in result.get("stages", []):
-                if item.get("stage") in STAGES:
-                    evidence[item["stage"]] = item.get("evidence", "")
-            summary, advice, source = result.get("summary"), result.get("advice"), "gemini"
-            ask_them = (result.get("ask_them") or "").strip() or None
-        except Exception:  # every model failed: fall back rather than fail the user mid-call
-            log.warning("All Gemini models failed, using keyword fallback")
+            evidence, summary, advice, ask_them = parse_gemini_result(cached_gemini_analyze(transcript))
+            source = "gemini"
+        except Exception:  # every model failed or returned junk: fall back rather than fail mid-call
+            log.warning("Gemini unavailable or invalid, using keyword fallback")
 
     if source == "keywords":
         evidence = keyword_hits

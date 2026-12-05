@@ -20,6 +20,19 @@ let listening = false;
 let recognition = null;
 let autoTimer = null;
 
+// Decorative emoji are hidden from screen readers so they read only the words.
+function setIconText(el, icon, text) {
+  const span = document.createElement("span");
+  span.setAttribute("aria-hidden", "true");
+  span.textContent = icon + " ";
+  el.replaceChildren(span, text);
+}
+
+// While the scam alert is open, everything behind it is unreachable by keyboard and screen readers.
+function setBackgroundInert(on) {
+  for (const el of document.querySelectorAll("body > :not(#alert):not(script)")) el.inert = on;
+}
+
 // ---------- trusted contact ----------
 for (const id of ["c-name", "c-phone"]) {
   $(id).value = localStorage.getItem(id) || "";
@@ -58,9 +71,8 @@ function render(r) {
   $("summary").textContent = r.summary;
   $("advice").textContent = r.advice;
   $("source").hidden = false;
-  $("source").textContent = r.source === "gemini"
-    ? "🤖 Analysed by Google Gemini"
-    : "⚙️ Offline keyword check (AI temporarily unavailable)";
+  if (r.source === "gemini") setIconText($("source"), "🤖", "Analysed by Google Gemini");
+  else setIconText($("source"), "⚙️", "Offline keyword check (AI temporarily unavailable)");
 
   $("ask-box").hidden = !r.ask_them;
   $("ask-them").textContent = r.ask_them ? "“" + r.ask_them + "”" : "";
@@ -82,7 +94,7 @@ function render(r) {
   }
   for (const s of r.stages) {
     const li = document.createElement("li");
-    li.textContent = "⚠️ " + s.label;
+    setIconText(li, "⚠️", s.label);
     if (s.evidence) {
       const q = document.createElement("q");
       q.textContent = s.evidence;
@@ -110,7 +122,8 @@ function waNumber(phone) {
 }
 
 function speakWarning() {
-  if (navigator.vibrate) navigator.vibrate([600, 200, 600, 200, 600]);
+  // Browsers only allow vibration after the user has tapped the page.
+  if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([600, 200, 600, 200, 600]);
   if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance("Warning. This is a scam. Do not send any money. Hang up now.");
@@ -128,15 +141,16 @@ function showAlert(r) {
   const text = encodeURIComponent(familyMessage(r));
 
   $("whatsapp-family").href = "https://wa.me/" + (phone ? waNumber(phone) : "") + "?text=" + text;
-  $("whatsapp-family").textContent = "💬 Alert " + (name || "family") + " on WhatsApp";
+  setIconText($("whatsapp-family"), "💬", "Alert " + (name || "family") + " on WhatsApp");
   for (const id of ["sms-family", "call-contact"]) $(id).hidden = !phone;
   if (phone) {
     $("sms-family").href = "sms:" + phone + "?&body=" + text;
-    $("sms-family").textContent = "✉️ Alert " + who + " by SMS";
+    setIconText($("sms-family"), "✉️", "Alert " + who + " by SMS");
     $("call-contact").href = "tel:" + phone;
-    $("call-contact").textContent = "📞 Call " + who;
+    setIconText($("call-contact"), "📞", "Call " + who);
   }
   stopListening(); // before speaking, so the microphone doesn't transcribe our own warning
+  setBackgroundInert(true);
   $("alert").hidden = false;
   $("alert-h").focus();
   speakWarning();
@@ -146,6 +160,7 @@ function closeAlert() {
   alertDismissedAt = Number($("risk-score").textContent);
   if (window.speechSynthesis) speechSynthesis.cancel();
   $("alert").hidden = true;
+  setBackgroundInert(false);
   $("listen").focus();
 }
 
@@ -181,8 +196,8 @@ function startListening() {
   recognition.onend = () => { if (listening) startListening(); };
   recognition.start();
   autoTimer = autoTimer || setInterval(check, AUTO_CHECK_MS);
-  $("listen").setAttribute("aria-pressed", "true");
-  $("listen").textContent = "⏹ Stop listening";
+  $("listen").classList.add("on");
+  setIconText($("listen"), "⏹", "Stop listening");
   $("status").textContent = "Listening… keep the call on speaker.";
 }
 
@@ -191,8 +206,8 @@ function stopListening() {
   if (recognition) recognition.stop();
   clearInterval(autoTimer);
   autoTimer = null;
-  $("listen").setAttribute("aria-pressed", "false");
-  $("listen").textContent = "🎤 Start listening";
+  $("listen").classList.remove("on");
+  setIconText($("listen"), "🎤", "Start listening");
   $("status").textContent = "Not listening.";
   check();
 }

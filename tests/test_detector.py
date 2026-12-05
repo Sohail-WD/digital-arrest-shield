@@ -64,7 +64,7 @@ def test_keywords_fill_unambiguous_stages_gemini_missed(monkeypatch):
         "stages": [{"stage": "authority_claim", "evidence": "from CBI"}], "summary": "s", "advice": "a"})
     r = analyze(SCAM)
     stages = {s["stage"] for s in r["stages"]}
-    assert detector.UNAMBIGUOUS_STAGES <= stages
+    assert stages >= detector.UNAMBIGUOUS_STAGES
     assert "money_or_data_request" not in stages  # broad keywords don't override Gemini's judgement
     assert r["level"] == "danger"
 
@@ -140,6 +140,66 @@ def test_all_models_failing_falls_back_to_keywords(monkeypatch):
     r = analyze(SCAM)
     assert models.tried == ["primary", "backup"]
     assert r["source"] == "keywords" and r["level"] == "danger"
+
+
+def test_clean_text():
+    assert detector.clean_text("  hang\n up\tnow  ", 50) == "hang up now"
+    assert detector.clean_text("<script>alert(1)</script>", 50) == "script alert(1) /script"
+    assert detector.clean_text("x" * 20, 10) == "x" * 9 + "…"
+    assert detector.clean_text(123, 10) is None
+    assert detector.clean_text("   ", 10) is None
+
+
+def test_gemini_output_is_validated_and_cleaned(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(detector, "gemini_analyze", lambda t: {
+        "stages": ["junk", {"stage": "authority_claim", "evidence": "from <b>CBI</b>\n" + "y" * 1000},
+                   {"stage": "made_up", "evidence": "x"}],
+        "summary": "s" * 5000, "advice": None, "ask_them": "Which station?\x00"})
+    r = analyze("from CBI")
+    assert [s["stage"] for s in r["stages"]] == ["authority_claim"]
+    assert len(r["stages"][0]["evidence"]) <= detector.MAX_LEN["evidence"]
+    assert "<" not in r["stages"][0]["evidence"]
+    assert len(r["summary"]) <= detector.MAX_LEN["summary"]
+    assert r["advice"]  # missing advice is replaced by the built-in text
+    assert r["ask_them"] == "Which station?"
+
+
+def test_non_object_gemini_result_falls_back(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(detector, "gemini_analyze", lambda t: ["not", "an", "object"])
+    r = analyze(SCAM)
+    assert r["source"] == "keywords" and r["level"] == "danger"
+
+
+def test_repeated_transcript_uses_cache(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    calls = []
+
+    def fake(t):
+        calls.append(t)
+        return {"stages": [], "summary": "s", "advice": "a"}
+
+    monkeypatch.setattr(detector, "gemini_analyze", fake)
+    analyze("same words")
+    analyze("same words")
+    analyze("different words")
+    assert calls == ["same words", "different words"]
+
+
+def test_failures_are_not_cached(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    outcomes = [RuntimeError("503"), {"stages": [], "summary": "recovered", "advice": "a"}]
+
+    def flaky(_):
+        o = outcomes.pop(0)
+        if isinstance(o, Exception):
+            raise o
+        return o
+
+    monkeypatch.setattr(detector, "gemini_analyze", flaky)
+    assert analyze("retry me")["source"] == "keywords"
+    assert analyze("retry me")["summary"] == "recovered"
 
 
 def test_gemini_failure_falls_back_to_keywords(monkeypatch):

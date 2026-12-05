@@ -49,9 +49,9 @@ button.secondary, .btn.secondary { background: #e4e9ef; color: var(--ink); }
   background: var(--teal); box-shadow: 0 0 0 10px #ccebe7; margin: .5rem auto 1rem; display: block;
 }
 .big:hover { background: #0b5f58; }
-.big[aria-pressed="true"] { background: var(--red); box-shadow: 0 0 0 10px #fbd5d1; }
+.big.on { background: var(--red); box-shadow: 0 0 0 10px #fbd5d1; }
 @media (prefers-reduced-motion: no-preference) {
-  .big[aria-pressed="true"] { animation: listening 1.6s ease-in-out infinite; }
+  .big.on { animation: listening 1.6s ease-in-out infinite; }
   @keyframes listening { 50% { box-shadow: 0 0 0 22px #fbd5d100, 0 0 0 10px #fbd5d1; } }
 }
 button.link { background: none; color: var(--teal); text-decoration: underline; padding: .4rem; font-size: 1rem; }
