@@ -58,6 +58,16 @@ function render(r) {
   $("summary").textContent = r.summary;
   $("advice").textContent = r.advice;
 
+  $("ask-box").hidden = !r.ask_them;
+  $("ask-them").textContent = r.ask_them ? "“" + r.ask_them + "”" : "";
+  $("next-box").hidden = !r.next_move;
+  $("next-move").textContent = r.next_move || "";
+  for (const step of r.timeline) {
+    const li = document.querySelector('#timeline li[data-stage="' + step.stage + '"]');
+    li.classList.toggle("reached", step.reached);
+    li.setAttribute("aria-label", step.name + (step.reached ? ": reached" : ": not reached"));
+  }
+
   const list = $("signs");
   list.replaceChildren();
   if (!r.stages.length) {
@@ -81,24 +91,56 @@ function render(r) {
   if (r.level === "danger" && r.risk_score > alertDismissedAt) showAlert(r);
 }
 
+// Breaks the scammer's isolation tactic: a ready-made message to family.
+function familyMessage(r) {
+  const signs = r.stages.map((s) => "- " + s.label).join("\n");
+  return "URGENT: I am on a call right now with someone claiming to be police/CBI. " +
+    "Digital Arrest Shield says it is very likely a scam.\n" + signs +
+    "\nPlease CALL ME immediately.";
+}
+
+// WhatsApp needs the country code; assume India for 10-digit numbers.
+function waNumber(phone) {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length === 10 ? "91" + digits : digits;
+}
+
+function speakWarning() {
+  if (navigator.vibrate) navigator.vibrate([600, 200, 600, 200, 600]);
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance("Warning. This is a scam. Do not send any money. Hang up now.");
+  u.lang = "en-IN";
+  u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+
 function showAlert(r) {
   $("alert-summary").textContent = r.summary;
   $("say-this").textContent = r.say_this;
   const name = $("c-name").value.trim();
   const phone = $("c-phone").value.replace(/[^\d+]/g, "");
-  const link = $("call-contact");
-  link.hidden = !phone;
+  const who = name || "your trusted person";
+  const text = encodeURIComponent(familyMessage(r));
+
+  $("whatsapp-family").href = "https://wa.me/" + (phone ? waNumber(phone) : "") + "?text=" + text;
+  $("whatsapp-family").textContent = "💬 Alert " + (name || "family") + " on WhatsApp";
+  for (const id of ["sms-family", "call-contact"]) $(id).hidden = !phone;
   if (phone) {
-    link.href = "tel:" + phone;
-    link.textContent = "📞 Call " + (name || "your trusted person");
+    $("sms-family").href = "sms:" + phone + "?&body=" + text;
+    $("sms-family").textContent = "✉️ Alert " + who + " by SMS";
+    $("call-contact").href = "tel:" + phone;
+    $("call-contact").textContent = "📞 Call " + who;
   }
+  stopListening(); // before speaking, so the microphone doesn't transcribe our own warning
   $("alert").hidden = false;
   $("alert-h").focus();
-  stopListening();
+  speakWarning();
 }
 
 function closeAlert() {
   alertDismissedAt = Number($("risk-score").textContent);
+  if (window.speechSynthesis) speechSynthesis.cancel();
   $("alert").hidden = true;
   $("listen").focus();
 }

@@ -69,6 +69,44 @@ def test_keywords_fill_unambiguous_stages_gemini_missed(monkeypatch):
     assert r["level"] == "danger"
 
 
+def test_every_stage_has_script_entry():
+    assert list(detector.SCRIPT) == list(detector.STAGES)
+
+
+def test_timeline_next_move_and_fallback_question(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    r = analyze("This is Inspector Singh from CBI. You will be arrested today.")
+    reached = [t["stage"] for t in r["timeline"] if t["reached"]]
+    assert reached == ["authority_claim", "arrest_threat"]
+    assert len(r["timeline"]) == len(detector.STAGES)
+    # furthest stage reached is the arrest threat, so the next move is isolation
+    assert r["next_move"] == detector.SCRIPT["arrest_threat"][1]
+    assert r["ask_them"] == detector.SCRIPT["arrest_threat"][2]
+
+
+def test_safe_call_has_no_prediction_or_question(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    r = analyze(GENUINE[0])
+    assert r["next_move"] is None and r["ask_them"] is None
+    assert not any(t["reached"] for t in r["timeline"])
+
+
+def test_gemini_question_preferred_over_fallback(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(detector, "gemini_analyze", lambda t: {
+        "stages": [{"stage": "authority_claim", "evidence": "from CBI"}],
+        "summary": "s", "advice": "a", "ask_them": "Which CBI office are you calling from?"})
+    assert analyze("from CBI")["ask_them"] == "Which CBI office are you calling from?"
+
+
+def test_gemini_empty_question_uses_fallback(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(detector, "gemini_analyze", lambda t: {
+        "stages": [{"stage": "authority_claim", "evidence": "from CBI"}],
+        "summary": "s", "advice": "a", "ask_them": "  "})
+    assert analyze("from CBI")["ask_them"] == detector.SCRIPT["authority_claim"][2]
+
+
 def test_gemini_failure_falls_back_to_keywords(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
 

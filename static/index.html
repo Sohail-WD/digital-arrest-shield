@@ -28,6 +28,28 @@
     <p id="risk-text" class="risk safe" aria-live="polite"><span id="risk-level">Safe so far</span> · <span id="risk-score">0</span>/100</p>
     <p id="summary">Start listening, or paste what the caller said below.</p>
     <p id="advice" class="advice"></p>
+
+    <div id="ask-box" class="ask" hidden>
+      <h3>🗣️ Ask them this</h3>
+      <p id="ask-them"></p>
+      <p class="muted">A real officer can answer this. A scammer will avoid it or get angry.</p>
+    </div>
+
+    <div id="next-box" class="next" hidden>
+      <h3>🔮 What they will do next</h3>
+      <p id="next-move"></p>
+    </div>
+
+    <h3>Scam script: how far the caller has got</h3>
+    <ol id="timeline" class="timeline" aria-label="Stages of the digital arrest scam script">
+      <li data-stage="authority_claim">Fake authority</li>
+      <li data-stage="accusation">False accusation</li>
+      <li data-stage="arrest_threat">Arrest threat</li>
+      <li data-stage="isolation_secrecy">Secrecy</li>
+      <li data-stage="stay_on_call">Keep you on call</li>
+      <li data-stage="money_or_data_request">Money demand</li>
+    </ol>
+
     <h3>Warning signs heard</h3>
     <ul id="signs"><li class="muted">None yet.</li></ul>
   </section>
@@ -56,6 +78,8 @@
     <p class="say-label">Say this, then hang up:</p>
     <blockquote id="say-this"></blockquote>
     <div class="actions">
+      <a id="whatsapp-family" class="btn" href="#" target="_blank" rel="noopener noreferrer">💬 Alert family on WhatsApp</a>
+      <a id="sms-family" class="btn" href="#" hidden>✉️ Alert family by SMS</a>
       <a id="call-contact" class="btn" href="#" hidden>📞 Call your trusted person</a>
       <a class="btn danger" href="tel:1930">📞 Call 1930 (Cyber Crime Helpline)</a>
       <a class="btn secondary" href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer">Report at cybercrime.gov.in</a>

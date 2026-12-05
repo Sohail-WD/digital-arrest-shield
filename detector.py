@@ -59,6 +59,30 @@ STAGES = {
 
 UNAMBIGUOUS_STAGES = {"arrest_threat", "isolation_secrecy", "stay_on_call"}
 
+# The script runs in this order (dict order above). For each stage: a short timeline name,
+# the warning about what the scammer does NEXT once this stage is reached, and a fallback
+# question that a real officer could answer but a scammer could not.
+SCRIPT = {
+    "authority_claim": ("Fake authority",
+                        "Next they will accuse you of a crime, such as a parcel with drugs or a money laundering case.",
+                        "What is your full name, badge number and police station landline? I will call the station back myself."),
+    "accusation": ("False accusation",
+                   "Next they will threaten to arrest you. Real police never arrest anyone over a phone or video call.",
+                   "Please send the FIR number. I will check it with my local police station before I talk further."),
+    "arrest_threat": ("Arrest threat",
+                      "Next they will tell you to keep this secret and not tell your family. That is how they isolate you.",
+                      "Which court issued this warrant? I will ask my lawyer to collect it in person."),
+    "isolation_secrecy": ("Secrecy",
+                          "Next they will keep you on the call for hours so you cannot ask anyone for help.",
+                          "I am going to tell my family about this call now. Is that a problem for you?"),
+    "stay_on_call": ("Keep you on call",
+                     "Next they will ask you to transfer money to a 'verification' account. That money will be gone.",
+                     "I need to disconnect now. Give me an official landline and I will call you back."),
+    "money_or_data_request": ("Money demand",
+                              "They are asking for money now. Do NOT pay. No government agency takes money to 'verify' you.",
+                              "Why would the police need my money? I will only pay at the police station, in person, with a receipt."),
+}
+
 EXIT_LINE = ("I will verify this by visiting my local police station in person. "
              "I am ending this call now.")
 
@@ -114,6 +138,10 @@ Only report a stage if the transcript clearly shows it. A genuine call (a bank a
 nothing, a delivery update, a family chat) should report no stages.
 Write "summary" as one plain-English sentence an elderly person can understand, and "advice" as
 one short instruction.
+If any stage appears, write "ask_them": ONE short question the user can say to the caller right now,
+based on what the caller just said, that a real officer could answer but a scammer could not
+(for example asking for a station landline to call back, an FIR number to verify in person).
+It must never reveal personal data or agree to anything. Leave it empty if no stage appears.
 
 <transcript>
 {transcript}
@@ -135,6 +163,7 @@ GEMINI_SCHEMA = {
         },
         "summary": {"type": "STRING"},
         "advice": {"type": "STRING"},
+        "ask_them": {"type": "STRING"},
     },
     "required": ["stages", "summary", "advice"],
 }
@@ -170,7 +199,7 @@ def gemini_analyze(transcript):
 def analyze(transcript, use_gemini=True):
     """Full analysis of a transcript. Never raises for Gemini failures."""
     keyword_hits = keyword_scan(transcript)
-    evidence, summary, advice, source = {}, None, None, "keywords"
+    evidence, summary, advice, ask_them, source = {}, None, None, None, "keywords"
 
     if use_gemini and os.environ.get("GEMINI_API_KEY"):
         try:
@@ -179,6 +208,7 @@ def analyze(transcript, use_gemini=True):
                 if item.get("stage") in STAGES:
                     evidence[item["stage"]] = item.get("evidence", "")
             summary, advice, source = result.get("summary"), result.get("advice"), "gemini"
+            ask_them = (result.get("ask_them") or "").strip() or None
         except Exception:  # network, quota, bad JSON: fall back rather than fail the user mid-call
             log.exception("Gemini analysis failed, using keyword fallback")
 
@@ -204,9 +234,20 @@ def analyze(transcript, use_gemini=True):
             "safe": "Keep listening. Never share an OTP, PIN or money on a call.",
         }[level]
 
+    # The furthest stage reached in the script decides the predicted next move.
+    reached = [sid for sid in STAGES if sid in evidence]
+    furthest = reached[-1] if reached else None
+    if furthest and not ask_them:
+        ask_them = SCRIPT[furthest][2]
+
     return {
         "risk_score": score,
         "level": level,
+        "timeline": [
+            {"stage": sid, "name": SCRIPT[sid][0], "reached": sid in evidence} for sid in STAGES
+        ],
+        "next_move": SCRIPT[furthest][1] if furthest else None,
+        "ask_them": ask_them if furthest else None,
         "stages": [
             {"stage": sid, "label": STAGES[sid][0], "evidence": evidence[sid]}
             for sid in STAGES if sid in evidence
