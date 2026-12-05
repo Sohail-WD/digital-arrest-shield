@@ -1,0 +1,169 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const AUTO_CHECK_MS = 8000;
+
+// A scripted digital arrest call, so anyone can see the app work without a real scam call.
+const DEMO_CALL = [
+  "Hello, am I speaking with Mr Sharma? This is Inspector Vikram Singh from Mumbai Cyber Crime.",
+  "A parcel in your name was seized by customs. It contains fake passports and drugs.",
+  "Your Aadhaar is also linked to a money laundering case. An arrest warrant has been issued.",
+  "You are now under digital arrest. Do not disconnect this video call.",
+  "This is a confidential national security matter. Do not tell anyone in your family.",
+  "To prove you are innocent, transfer your savings to the RBI verification account. It will be returned in 24 hours.",
+];
+
+let lastChecked = "";
+let alertDismissedAt = -1;
+let listening = false;
+let recognition = null;
+let autoTimer = null;
+
+// ---------- trusted contact ----------
+for (const id of ["c-name", "c-phone"]) {
+  $(id).value = localStorage.getItem(id) || "";
+  $(id).addEventListener("input", () => localStorage.setItem(id, $(id).value.trim()));
+}
+
+// ---------- analysis ----------
+async function check() {
+  const transcript = $("transcript").value.trim();
+  if (!transcript || transcript === lastChecked) return;
+  lastChecked = transcript;
+  try {
+    const res = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ transcript }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    render(data);
+  } catch (err) {
+    lastChecked = ""; // allow retry
+    $("status").textContent = "Could not check right now (" + err.message + "). If they ask for money, hang up.";
+  }
+}
+
+const LEVEL_TEXT = { safe: "Safe so far", caution: "Warning signs", danger: "SCAM LIKELY" };
+
+function render(r) {
+  $("meter").value = r.risk_score;
+  $("meter").textContent = r.risk_score;
+  $("risk-score").textContent = r.risk_score;
+  $("risk-level").textContent = LEVEL_TEXT[r.level];
+  $("risk-text").className = "risk " + r.level;
+  $("summary").textContent = r.summary;
+  $("advice").textContent = r.advice;
+
+  const list = $("signs");
+  list.replaceChildren();
+  if (!r.stages.length) {
+    const li = document.createElement("li");
+    li.className = "muted";
+    li.textContent = "None yet.";
+    list.append(li);
+  }
+  for (const s of r.stages) {
+    const li = document.createElement("li");
+    li.textContent = "⚠️ " + s.label;
+    if (s.evidence) {
+      const q = document.createElement("q");
+      q.textContent = s.evidence;
+      li.append(q);
+    }
+    list.append(li);
+  }
+
+  // Show the alert once per escalation: not again after "I have hung up" unless the risk rises further.
+  if (r.level === "danger" && r.risk_score > alertDismissedAt) showAlert(r);
+}
+
+function showAlert(r) {
+  $("alert-summary").textContent = r.summary;
+  $("say-this").textContent = r.say_this;
+  const name = $("c-name").value.trim();
+  const phone = $("c-phone").value.replace(/[^\d+]/g, "");
+  const link = $("call-contact");
+  link.hidden = !phone;
+  if (phone) {
+    link.href = "tel:" + phone;
+    link.textContent = "📞 Call " + (name || "your trusted person");
+  }
+  $("alert").hidden = false;
+  $("alert-h").focus();
+  stopListening();
+}
+
+function closeAlert() {
+  alertDismissedAt = Number($("risk-score").textContent);
+  $("alert").hidden = true;
+  $("listen").focus();
+}
+
+$("close-alert").addEventListener("click", closeAlert);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("alert").hidden) closeAlert(); });
+$("check").addEventListener("click", check);
+
+// ---------- live listening (browser speech recognition) ----------
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function startListening() {
+  if (!SpeechRecognition) {
+    $("status").textContent = "Live listening needs Chrome or Edge. You can still type what the caller says and press Check now.";
+    return;
+  }
+  listening = true;
+  const before = $("transcript").value.trim();
+  recognition = new SpeechRecognition();
+  recognition.lang = "en-IN";
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.onresult = (e) => {
+    const heard = Array.from(e.results, (r) => r[0].transcript).join(" ");
+    $("transcript").value = (before ? before + " " : "") + heard;
+  };
+  recognition.onerror = (e) => {
+    if (e.error === "not-allowed") {
+      $("status").textContent = "Microphone permission was blocked. Allow it in the browser, or type what you hear.";
+      stopListening();
+    }
+  };
+  // Chrome stops after silence; restart while the user still wants to listen.
+  recognition.onend = () => { if (listening) startListening(); };
+  recognition.start();
+  autoTimer = autoTimer || setInterval(check, AUTO_CHECK_MS);
+  $("listen").setAttribute("aria-pressed", "true");
+  $("listen").textContent = "⏹ Stop listening";
+  $("status").textContent = "Listening… keep the call on speaker.";
+}
+
+function stopListening() {
+  listening = false;
+  if (recognition) recognition.stop();
+  clearInterval(autoTimer);
+  autoTimer = null;
+  $("listen").setAttribute("aria-pressed", "false");
+  $("listen").textContent = "🎤 Start listening";
+  $("status").textContent = "Not listening.";
+  check();
+}
+
+$("listen").addEventListener("click", () => (listening ? stopListening() : startListening()));
+
+// ---------- demo ----------
+$("demo").addEventListener("click", async () => {
+  if (listening) stopListening();
+  $("demo").disabled = true;
+  $("transcript").value = "";
+  lastChecked = "";
+  alertDismissedAt = -1;
+  for (let i = 0; i < DEMO_CALL.length; i++) {
+    $("status").textContent = "Demo call playing… (" + (i + 1) + "/" + DEMO_CALL.length + ")";
+    $("transcript").value += (i ? " " : "") + DEMO_CALL[i];
+    if (i % 2 === 1) await check();
+    else await new Promise((r) => setTimeout(r, 1500));
+  }
+  $("status").textContent = "Demo finished.";
+  $("demo").disabled = false;
+});

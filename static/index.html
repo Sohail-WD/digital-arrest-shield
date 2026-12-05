@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Live call companion that detects digital arrest scams and helps you hang up before you lose money.">
+<title>Digital Arrest Shield</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header>
+  <h1>🛡️ Digital Arrest Shield</h1>
+  <p>Getting a call from "police", "CBI" or "customs"? Put it on speaker and press <strong>Start listening</strong>. We will warn you the moment it sounds like a scam.</p>
+</header>
+
+<main id="main">
+  <section aria-labelledby="listen-h">
+    <h2 id="listen-h" class="sr-only">Listen to the call</h2>
+    <button id="listen" class="big" aria-pressed="false">🎤 Start listening</button>
+    <button id="demo" class="secondary">▶ Try a demo scam call</button>
+    <p id="status" class="status" role="status" aria-live="polite">Not listening.</p>
+  </section>
+
+  <section aria-labelledby="risk-h" class="card">
+    <h2 id="risk-h">Scam risk</h2>
+    <meter id="meter" min="0" max="100" low="30" high="60" optimum="0" value="0" aria-describedby="risk-text">0</meter>
+    <p id="risk-text" class="risk safe" aria-live="polite"><span id="risk-level">Safe so far</span> · <span id="risk-score">0</span>/100</p>
+    <p id="summary">Start listening, or paste what the caller said below.</p>
+    <p id="advice" class="advice"></p>
+    <h3>Warning signs heard</h3>
+    <ul id="signs"><li class="muted">None yet.</li></ul>
+  </section>
+
+  <section aria-labelledby="t-h" class="card">
+    <h2 id="t-h"><label for="transcript">What the caller is saying</label></h2>
+    <textarea id="transcript" rows="6" maxlength="6000" placeholder="The live transcript appears here. You can also type or paste what the caller said."></textarea>
+    <button id="check" class="secondary">Check now</button>
+  </section>
+
+  <section aria-labelledby="c-h" class="card">
+    <h2 id="c-h">Your trusted person</h2>
+    <p class="muted">Someone to call immediately if a scammer gets you on the line. Saved only on this device.</p>
+    <label for="c-name">Name</label>
+    <input id="c-name" autocomplete="off" placeholder="e.g. Rahul (son)">
+    <label for="c-phone">Phone number</label>
+    <input id="c-phone" type="tel" autocomplete="off" placeholder="e.g. 98xxxxxxxx">
+  </section>
+</main>
+
+<div id="alert" class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="alert-h" aria-describedby="alert-summary" hidden>
+  <div class="overlay-box">
+    <h2 id="alert-h" tabindex="-1">⚠️ This is a SCAM. Hang up now.</h2>
+    <p id="alert-summary"></p>
+    <p class="fact">Real police, CBI or customs <strong>never</strong> arrest you on a call and <strong>never</strong> ask for money to "verify" you.</p>
+    <p class="say-label">Say this, then hang up:</p>
+    <blockquote id="say-this"></blockquote>
+    <div class="actions">
+      <a id="call-contact" class="btn" href="#" hidden>📞 Call your trusted person</a>
+      <a class="btn danger" href="tel:1930">📞 Call 1930 (Cyber Crime Helpline)</a>
+      <a class="btn secondary" href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer">Report at cybercrime.gov.in</a>
+      <button id="close-alert" class="secondary">I have hung up</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <p>Only the text of the call is sent for analysis and nothing is stored. In an emergency call <a href="tel:112">112</a>.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
