@@ -107,6 +107,41 @@ def test_gemini_empty_question_uses_fallback(monkeypatch):
     assert analyze("from CBI")["ask_them"] == detector.SCRIPT["authority_claim"][2]
 
 
+class _FakeModels:
+    """Stands in for client.models: fails for the models listed in `fail`."""
+
+    def __init__(self, fail):
+        self.fail, self.tried = fail, []
+
+    def generate_content(self, model, contents, config):
+        self.tried.append(model)
+        if model in self.fail:
+            raise RuntimeError("503 UNAVAILABLE")
+        return type("R", (), {"text": '{"stages": [], "summary": "ok", "advice": "a"}'})()
+
+
+def _fake_client(monkeypatch, fail):
+    models = _FakeModels(fail)
+    monkeypatch.setattr(detector, "_gemini_client", lambda: type("C", (), {"models": models})())
+    return models
+
+
+def test_backup_model_used_when_first_is_overloaded(monkeypatch):
+    monkeypatch.setenv("GEMINI_MODELS", "primary,backup")
+    models = _fake_client(monkeypatch, fail={"primary"})
+    assert detector.gemini_analyze("hello")["summary"] == "ok"
+    assert models.tried == ["primary", "backup"]
+
+
+def test_all_models_failing_falls_back_to_keywords(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("GEMINI_MODELS", "primary,backup")
+    models = _fake_client(monkeypatch, fail={"primary", "backup"})
+    r = analyze(SCAM)
+    assert models.tried == ["primary", "backup"]
+    assert r["source"] == "keywords" and r["level"] == "danger"
+
+
 def test_gemini_failure_falls_back_to_keywords(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
 

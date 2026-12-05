@@ -39,7 +39,7 @@ No call to try it with? Press **Try a demo scam call**.
 
 - **Judge the script, not the face or voice.** Deepfake detection is an arms race. The scam script is the same with or without AI, so the app keeps working as voice cloning gets better.
 - **From detector to co-pilot.** Detecting a scam after the fact doesn't save money. Predicting the next move, suggesting a counter-question and pulling family in act *during* the call, when the victim is under pressure.
-- **Never fails silently mid-call.** If Gemini is unavailable or rate-limited, a keyword detector for the same six stages takes over, with built-in next-move warnings and counter-questions. The response says which detector answered (`source`).
+- **Never fails silently mid-call.** If the main Gemini model is overloaded (HTTP 503), a backup Gemini model is tried (`GEMINI_MODELS`). If Gemini is still unavailable, a keyword detector for the same six stages takes over, with built-in next-move warnings and counter-questions. The response says which detector answered (`source`).
 - **Gemini plus rules.** Gemini judges context and writes the question. Very specific phrases ("digital arrest", "do not disconnect", "don't tell your family") are also caught by keywords in case Gemini misses them. The risk score and timeline are computed in code, so they are consistent and testable.
 - **Built for scared, non-technical users.** 20px+ text, one big button, high-contrast colours, plain-English messages, spoken alert, screen-reader labels, keyboard support, and an alert that moves focus to itself.
 
@@ -84,7 +84,7 @@ Live listening needs Chrome or Edge on `localhost` or HTTPS. Without a key, the 
 python -m pytest -q
 ```
 
-23 tests cover scoring, the keyword detector on scam and genuine calls, the timeline, next-move prediction and counter-questions (from Gemini and the fallback), using and validating the Gemini result (mocked), keywords filling in stages Gemini missed, falling back when Gemini fails, input validation, body-size limit, transcript trimming, rate limiting and security headers.
+25 tests cover scoring, switching to the backup Gemini model, the keyword detector on scam and genuine calls, the timeline, next-move prediction and counter-questions (from Gemini and the fallback), using and validating the Gemini result (mocked), keywords filling in stages Gemini missed, falling back when Gemini fails, input validation, body-size limit, transcript trimming, rate limiting and security headers.
 
 ## Deploy
 

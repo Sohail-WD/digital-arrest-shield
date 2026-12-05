@@ -179,21 +179,35 @@ def _gemini_client():
     return _client
 
 
+def gemini_models():
+    """Models to try in order; a backup helps when the first is overloaded (HTTP 503)."""
+    raw = os.environ.get("GEMINI_MODELS", "gemini-3.5-flash-lite,gemini-3.6-flash")
+    return [m.strip() for m in raw.split(",") if m.strip()]
+
+
 def gemini_analyze(transcript):
-    """Ask Gemini which stages appear. Returns the parsed JSON dict."""
+    """Ask Gemini which stages appear, trying each model in turn. Returns the parsed JSON dict."""
     from google.genai import types
 
     stage_list = "\n".join(f"- {sid}: {label}" for sid, (label, _, _) in STAGES.items())
-    response = _gemini_client().models.generate_content(
-        model=os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
-        contents=GEMINI_PROMPT.format(stages=stage_list, transcript=transcript),
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=GEMINI_SCHEMA,
-            temperature=0.1,
-        ),
+    config = types.GenerateContentConfig(
+        response_mime_type="application/json",
+        response_schema=GEMINI_SCHEMA,
+        temperature=0.1,
     )
-    return json.loads(response.text)
+    last_error = None
+    for model in gemini_models():
+        try:
+            response = _gemini_client().models.generate_content(
+                model=model,
+                contents=GEMINI_PROMPT.format(stages=stage_list, transcript=transcript),
+                config=config,
+            )
+            return json.loads(response.text)
+        except Exception as e:  # overloaded, quota, bad JSON: try the next model
+            log.warning("Gemini model %s failed: %s", model, str(e)[:200])
+            last_error = e
+    raise last_error or RuntimeError("No Gemini models configured")
 
 
 def analyze(transcript, use_gemini=True):
@@ -209,8 +223,8 @@ def analyze(transcript, use_gemini=True):
                     evidence[item["stage"]] = item.get("evidence", "")
             summary, advice, source = result.get("summary"), result.get("advice"), "gemini"
             ask_them = (result.get("ask_them") or "").strip() or None
-        except Exception:  # network, quota, bad JSON: fall back rather than fail the user mid-call
-            log.exception("Gemini analysis failed, using keyword fallback")
+        except Exception:  # every model failed: fall back rather than fail the user mid-call
+            log.warning("All Gemini models failed, using keyword fallback")
 
     if source == "keywords":
         evidence = keyword_hits
