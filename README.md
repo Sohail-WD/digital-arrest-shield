@@ -41,7 +41,7 @@ No call to try it with? Press **Try a demo scam call**.
 - **From detector to co-pilot.** Detecting a scam after the fact doesn't save money. Predicting the next move, suggesting a counter-question and pulling family in act *during* the call, when the victim is under pressure.
 - **Never fails silently mid-call.** If the main Gemini model is overloaded (HTTP 503), a backup Gemini model is tried (`GEMINI_MODELS`). If Gemini is still unavailable, a keyword detector for the same six stages takes over, with built-in next-move warnings and counter-questions. The response says which detector answered (`source`).
 - **Gemini plus rules.** Gemini judges context and writes the question. Very specific phrases ("digital arrest", "do not disconnect", "don't tell your family") are also caught by keywords in case Gemini misses them. The risk score and timeline are computed in code, so they are consistent and testable.
-- **Built for scared, non-technical users.** 20px+ text, one big button, high-contrast colours, plain-English messages, spoken alert, screen-reader labels, keyboard support, and an alert that moves focus to itself.
+- **Deliberately simple, elderly-first interface.** The users are elderly parents and first-time smartphone users, under pressure from a scammer. So the UI has one primary action, a 3-step "how it works" strip, 20px+ text, high-contrast colours (WCAG AA), plain-English messages, a spoken alert, screen-reader labels, keyboard support, and an alert that moves focus to itself. No menus, settings or sign-up: nothing to learn mid-call.
 
 ## Architecture
 
