@@ -10,10 +10,10 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
-<header class="hero">
-  <h1>🛡️ Digital Arrest Shield</h1>
-  <p class="tagline">Spot it. Stop it. Before it costs anything.</p>
-  <p>Getting a call from "police", "CBI" or "customs"? Put it on speaker and press <strong>Start listening</strong>. We will warn you the moment it sounds like a scam.</p>
+<header class="masthead">
+  <p class="brand"><span aria-hidden="true">🛡️</span> Digital Arrest Shield</p>
+  <h1>Is this call from "police" real?</h1>
+  <p class="lede">Put the call on speaker and press the green button. We listen with you and warn you the moment it sounds like a scam.</p>
 </header>
 
 <section aria-labelledby="how-h" class="how">
@@ -26,10 +26,10 @@
 </section>
 
 <main id="main">
-  <section aria-labelledby="listen-h">
+  <section aria-labelledby="listen-h" class="listen">
     <h2 id="listen-h" class="sr-only">Listen to the call</h2>
     <button id="listen" class="big" aria-pressed="false">🎤 Start listening</button>
-    <button id="demo" class="secondary">▶ Try a demo scam call</button>
+    <button id="demo" class="link">No call right now? Try a demo scam call</button>
     <p id="status" class="status" role="status" aria-live="polite">Not listening.</p>
   </section>
 
@@ -66,13 +66,13 @@
     <ul id="signs"><li class="muted">None yet.</li></ul>
   </section>
 
-  <section aria-labelledby="t-h" class="card">
+  <section aria-labelledby="t-h" class="card quiet">
     <h2 id="t-h"><label for="transcript">What the caller is saying</label></h2>
     <textarea id="transcript" rows="6" maxlength="6000" placeholder="The live transcript appears here. You can also type or paste what the caller said."></textarea>
     <button id="check" class="secondary">Check now</button>
   </section>
 
-  <section aria-labelledby="c-h" class="card">
+  <section aria-labelledby="c-h" class="card quiet">
     <h2 id="c-h">Your trusted person</h2>
     <p class="muted">Someone to call immediately if a scammer gets you on the line. Saved only on this device.</p>
     <label for="c-name">Name</label>
@@ -84,18 +84,31 @@
 
 <div id="alert" class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="alert-h" aria-describedby="alert-summary" hidden>
   <div class="overlay-box">
-    <h2 id="alert-h" tabindex="-1">⚠️ This is a SCAM. Hang up now.</h2>
-    <p id="alert-summary"></p>
-    <p class="fact">Real police, CBI or customs <strong>never</strong> arrest you on a call and <strong>never</strong> ask for money to "verify" you.</p>
-    <p class="say-label">Say this, then hang up:</p>
-    <blockquote id="say-this"></blockquote>
-    <div class="actions">
-      <a id="whatsapp-family" class="btn" href="#" target="_blank" rel="noopener noreferrer">💬 Alert family on WhatsApp</a>
-      <a id="sms-family" class="btn" href="#" hidden>✉️ Alert family by SMS</a>
-      <a id="call-contact" class="btn" href="#" hidden>📞 Call your trusted person</a>
-      <a class="btn danger" href="tel:1930">📞 Call 1930 (Cyber Crime Helpline)</a>
-      <a class="btn secondary" href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer">Report at cybercrime.gov.in</a>
-      <button id="close-alert" class="secondary">I have hung up</button>
+    <div class="alert-top">
+      <p class="alert-icon" aria-hidden="true">⚠️</p>
+      <h2 id="alert-h" tabindex="-1">This is a scam.<br>Hang up now.</h2>
+      <p id="alert-summary"></p>
+      <p class="fact">Real police, CBI or customs <strong>never</strong> arrest you on a call and <strong>never</strong> ask for money to "verify" you.</p>
+    </div>
+
+    <div class="sheet">
+      <h3>1. Say this, then hang up</h3>
+      <blockquote id="say-this"></blockquote>
+
+      <h3>2. Tell your family now</h3>
+      <div class="actions">
+        <a id="whatsapp-family" class="btn family" href="#" target="_blank" rel="noopener noreferrer">💬 Alert family on WhatsApp</a>
+        <a id="sms-family" class="btn family" href="#" hidden>✉️ Alert family by SMS</a>
+        <a id="call-contact" class="btn family" href="#" hidden>📞 Call your trusted person</a>
+      </div>
+
+      <h3>3. Get help</h3>
+      <div class="actions">
+        <a class="btn danger" href="tel:1930">📞 Call 1930, Cyber Crime Helpline</a>
+        <a class="btn secondary" href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer">Report at cybercrime.gov.in</a>
+      </div>
+
+      <button id="close-alert" class="done">✓ I have hung up</button>
     </div>
   </div>
 </div>
