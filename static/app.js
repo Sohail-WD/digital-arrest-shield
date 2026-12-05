@@ -14,6 +14,7 @@ const DEMO_CALL = [
 ];
 
 let lastChecked = "";
+let checkSeq = 0;
 let alertDismissedAt = -1;
 let listening = false;
 let recognition = null;
@@ -30,6 +31,7 @@ async function check() {
   const transcript = $("transcript").value.trim();
   if (!transcript || transcript === lastChecked) return;
   lastChecked = transcript;
+  const mySeq = ++checkSeq;
   try {
     const res = await fetch("/api/analyze", {
       method: "POST",
@@ -38,7 +40,7 @@ async function check() {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || res.status);
-    render(data);
+    if (mySeq === checkSeq) render(data); // a newer check started meanwhile: don't show stale results
   } catch (err) {
     lastChecked = ""; // allow retry
     $("status").textContent = "Could not check right now (" + err.message + "). If they ask for money, hang up.";

@@ -1,8 +1,8 @@
-# 🛡️ Digital Arrest Shield
+﻿# ðŸ›¡ï¸ Digital Arrest Shield
 
 **An AI live-call companion that spots "digital arrest" scams while the call is happening, and helps the person hang up before any money or data is lost.**
 
-Built for *Fraud Shield: Fighting AI-Powered Scams* (PromptWars × Quad, Bengaluru). Stage addressed: **the hook**.
+Built for *Fraud Shield: Fighting AI-Powered Scams* (PromptWars Ã— Quad, Bengaluru). Stage addressed: **the hook**.
 
 ## The problem
 
@@ -42,9 +42,9 @@ No call to try it with? Press **Try a demo scam call**.
 
 ```
 Browser (static/)                          Flask server (app.py)                 Google Gemini
- Web Speech API → live transcript  ──POST /api/analyze──▶  validate, rate-limit ──▶  structured JSON
- risk meter, alert, demo           ◀──── risk score, stages, evidence, advice ────  (stages + evidence)
-                                                    │
+ Web Speech API â†’ live transcript  â”€â”€POST /api/analyzeâ”€â”€â–¶  validate, rate-limit â”€â”€â–¶  structured JSON
+ risk meter, alert, demo           â—€â”€â”€â”€â”€ risk score, stages, evidence, advice â”€â”€â”€â”€  (stages + evidence)
+                                                    â”‚
                                           detector.py: keyword fallback + scoring
 ```
 
@@ -78,7 +78,7 @@ Live listening needs Chrome or Edge on `localhost` or HTTPS. Without a key, the 
 python -m pytest -q
 ```
 
-17 tests cover scoring, the keyword detector on scam and genuine calls, using and validating the Gemini result (mocked), falling back when Gemini fails, input validation, body-size limit, transcript trimming, rate limiting and security headers.
+18 tests cover scoring, the keyword detector on scam and genuine calls, using and validating the Gemini result (mocked), keywords filling in stages Gemini missed, falling back when Gemini fails, input validation, body-size limit, transcript trimming, rate limiting and security headers.
 
 ## Deploy
 

@@ -58,6 +58,17 @@ def test_gemini_result_is_used(monkeypatch):
     assert r["summary"] == "Caller pretends to be CBI and wants money."
 
 
+def test_keywords_fill_unambiguous_stages_gemini_missed(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(detector, "gemini_analyze", lambda t: {
+        "stages": [{"stage": "authority_claim", "evidence": "from CBI"}], "summary": "s", "advice": "a"})
+    r = analyze(SCAM)
+    stages = {s["stage"] for s in r["stages"]}
+    assert detector.UNAMBIGUOUS_STAGES <= stages
+    assert "money_or_data_request" not in stages  # broad keywords don't override Gemini's judgement
+    assert r["level"] == "danger"
+
+
 def test_gemini_failure_falls_back_to_keywords(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
 
