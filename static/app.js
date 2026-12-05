@@ -57,6 +57,10 @@ function render(r) {
   $("risk-text").className = "risk " + r.level;
   $("summary").textContent = r.summary;
   $("advice").textContent = r.advice;
+  $("source").hidden = false;
+  $("source").textContent = r.source === "gemini"
+    ? "🤖 Analysed by Google Gemini"
+    : "⚙️ Offline keyword check (AI temporarily unavailable)";
 
   $("ask-box").hidden = !r.ask_them;
   $("ask-them").textContent = r.ask_them ? "“" + r.ask_them + "”" : "";

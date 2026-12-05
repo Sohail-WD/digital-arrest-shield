@@ -21,6 +21,7 @@ meter { width: 100%; height: 2rem; }
 .risk.danger { color: var(--red); }
 .advice { font-weight: 600; }
 .muted { color: var(--muted); }
+.source { display: inline-block; font-size: .85rem; color: var(--muted); background: #f3f4f6; border-radius: 999px; padding: .15rem .7rem; margin: 0; }
 .ask { background: #eff6ff; border: 3px solid var(--blue); border-radius: 10px; padding: .6rem 1rem; margin: .8rem 0; }
 .ask h3, .next h3 { margin-top: 0; }
 #ask-them { font-size: 1.3rem; font-weight: 700; margin: .3rem 0; }

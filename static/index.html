@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Live call companion that detects digital arrest scams and helps you hang up before you lose money.">
 <title>Digital Arrest Shield</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🛡️%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,6 +27,7 @@
     <h2 id="risk-h">Scam risk</h2>
     <meter id="meter" min="0" max="100" low="30" high="60" optimum="0" value="0" aria-describedby="risk-text">0</meter>
     <p id="risk-text" class="risk safe" aria-live="polite"><span id="risk-level">Safe so far</span> · <span id="risk-score">0</span>/100</p>
+    <p id="source" class="source" hidden></p>
     <p id="summary">Start listening, or paste what the caller said below.</p>
     <p id="advice" class="advice"></p>
 
